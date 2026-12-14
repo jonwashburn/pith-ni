@@ -26,3 +26,6 @@ pith-ni-mcp = "pith_ni.mcp_server:main"
 Homepage = "https://pith.science/ni"
 Protocol = "https://distinction.one/ni/"
 Repository = "https://github.com/jonwashburn/pith-ni"
+
+[tool.setuptools.packages.find]
+include = ["pith_ni*"]
