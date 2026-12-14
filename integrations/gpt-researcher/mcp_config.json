@@ -1,0 +1,10 @@
+{
+  "mcp_configs": [
+    {
+      "name": "pith",
+      "transport": "streamable_http",
+      "url": "https://pith.science/mcp",
+      "description": "Open scientific claim verification, Lean 4 formal statement differences, and cursor-based reconsideration via Pith + ni (no API key required)."
+    }
+  ]
+}

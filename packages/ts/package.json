@@ -1,0 +1,22 @@
+{
+  "name": "@pith-science/ni",
+  "version": "0.1.0",
+  "description": "Zero-dependency TypeScript/Node 20+ SDK for Pith scientific claim checking, cursor reconsideration, RFC 6920 ni resolution, and Ed25519 signing.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test test/sdk.test.mjs"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

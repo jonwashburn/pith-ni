@@ -1,0 +1,30 @@
+name: "Pith + ni Citation Watch"
+description: "Scan repository files for arXiv citations, check standing conditions and Lean 4 statement differences via Pith, pin ni evidence cursors, and flag changed references."
+inputs:
+  paths:
+    description: "Space-separated paths or globs to scan for arXiv IDs"
+    required: false
+    default: "."
+  cursor-file:
+    description: "Path to persist pinned ni evidence cursors"
+    required: false
+    default: ".pith-ni-cursors.json"
+  pith-origin:
+    description: "Pith API base URL"
+    required: false
+    default: "https://pith.science"
+  fail-on-change:
+    description: "Exit non-zero when a previously pinned citation changes"
+    required: false
+    default: "false"
+runs:
+  using: "composite"
+  steps:
+    - name: Run Pith + ni citation check and reconsideration
+      shell: bash
+      run: |
+        python3 "${{ github.action_path }}/scripts/citation_watch.py" \
+          --paths "${{ inputs.paths }}" \
+          --cursor-file "${{ inputs.cursor-file }}" \
+          --origin "${{ inputs.pith-origin }}" \
+          ${{ inputs.fail-on-change == 'true' && '--fail-on-change' || '' }}

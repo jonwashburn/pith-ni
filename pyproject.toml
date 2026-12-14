@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pith-ni"
+version = "0.1.0"
+description = "Open Python SDK and MCP server for Pith scientific citation checking, cursor reconsideration, and ni v4 competing-world queries."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [{name = "Distinction Labs / Pith Science"}]
+keywords = ["science", "citations", "verification", "mcp", "ni", "rfc6920", "ed25519", "agents"]
+dependencies = [
+    "cryptography>=42.0.0",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.2.0"]
+
+[project.scripts]
+pith-ni = "pith_ni.cli:main"
+pith-ni-mcp = "pith_ni.mcp_server:main"
+
+[project.urls]
+Homepage = "https://pith.science/ni"
+Protocol = "https://distinction.one/ni/"
+Repository = "https://github.com/jonwashburn/pith-ni"

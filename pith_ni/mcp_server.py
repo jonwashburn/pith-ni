@@ -1,0 +1,139 @@
+"""Focused read-only MCP server bridging Pith claim checking and ni v4 world queries.
+
+Exposes five focused tools over ordinary JSON while preserving raw cryptographic proof handles:
+  1. check_claim_use
+  2. reconsider_uses
+  3. ni_resolve
+  4. ni_world_query
+  5. compare_worlds
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from typing import Any
+
+from .client import DEFAULT_NI_ORIGIN, DEFAULT_PITH_ORIGIN, PithClient
+
+
+def _find_ni_agent() -> str | None:
+    env_bin = os.environ.get("NI_AGENT_BIN")
+    if env_bin and os.path.exists(env_bin):
+        return env_bin
+    found = shutil.which("ni-agent")
+    if found:
+        return found
+    candidate = os.path.expanduser("~/bin/ni-agent")
+    return candidate if os.path.exists(candidate) else None
+
+
+def run_ni_world(roots: list[str], claims: list[str], *, origin: str = DEFAULT_NI_ORIGIN) -> dict[str, Any]:
+    """Run a reader-relative ni v4 world query over ordinary JSON inputs."""
+    ni_bin = _find_ni_agent()
+    if not ni_bin:
+        return {
+            "ok": False,
+            "error": "ni_agent_binary_not_found",
+            "install_hint": "Download ni-agent from https://distinction.one/downloads/ni-agent.py or set NI_AGENT_BIN.",
+        }
+    root_clause = ", ".join(f"root: {r.lstrip('$')}" for r in roots if r.strip())
+    claim_clause = ", ".join(c.strip() for c in claims if c.strip())
+    expr = f"? {{ {root_clause} }} : {claim_clause}"
+    res = subprocess.run(
+        [ni_bin, "world", "--origin", origin, expr],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if res.returncode != 0:
+        return {"ok": False, "error": "ni_world_failed", "stdout": res.stdout.strip()[:400], "stderr": res.stderr.strip()[:400]}
+    return json.loads(res.stdout)
+
+
+def compare_ni_worlds(
+    roots_a: list[str],
+    roots_b: list[str],
+    claims: list[str],
+    *,
+    origin: str = DEFAULT_NI_ORIGIN,
+) -> dict[str, Any]:
+    """Compare verdicts on the same claims under two reader trust policies (World A vs World B)."""
+    wa = run_ni_world(roots_a, claims, origin=origin)
+    wb = run_ni_world(roots_b, claims, origin=origin)
+    if not wa.get("ok") or not wb.get("ok"):
+        return {"ok": False, "world_a": wa, "world_b": wb}
+    va = {r["claim"]: r for r in (wa.get("rows") or []) if isinstance(r, dict) and "claim" in r}
+    vb = {r["claim"]: r for r in (wb.get("rows") or []) if isinstance(r, dict) and "claim" in r}
+    diffs = []
+    for k in sorted(set(va) | set(vb)):
+        ra, rb = va.get(k) or {}, vb.get(k) or {}
+        if ra.get("verdict") != rb.get("verdict"):
+            diffs.append({
+                "claim_id": k,
+                "world_a": ra.get("verdict"),
+                "world_b": rb.get("verdict"),
+                "blockers_b": rb.get("blockers") or [],
+            })
+    return {
+        "ok": True,
+        "origin": origin,
+        "roots_a": roots_a,
+        "roots_b": roots_b,
+        "claims": claims,
+        "differences": diffs,
+        "world_a": wa,
+        "world_b": wb,
+    }
+
+
+def main() -> None:
+    try:
+        from mcp.server.fastmcp import FastMCP
+        from mcp.types import ToolAnnotations
+    except ImportError as exc:
+        raise SystemExit("Install the optional mcp extra: pip install 'pith-ni[mcp]'") from exc
+
+    read_only = ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
+    mcp = FastMCP("pith-ni")
+    pith = PithClient(pith_origin=os.environ.get("PITH_ORIGIN", DEFAULT_PITH_ORIGIN))
+    ni_origin = os.environ.get("NI_ORIGIN", DEFAULT_NI_ORIGIN)
+
+    @mcp.tool(title="Check whether a paper supports a proposed claim use", annotations=read_only)
+    def check_claim_use(source: str, claim: str = "", version: str = "") -> dict[str, Any]:
+        """Check whether an arXiv paper supports, contradicts, or does not address a proposed claim,
+        returning exact conditions, Lean 4 formal statement differences, ni content address, and durable cursor."""
+        return pith.check(source, claim, version=version or None)
+
+    @mcp.tool(title="Reconsider recorded dependencies against a pinned cursor", annotations=read_only)
+    def reconsider_uses(cursor: str, uses: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        """Compare a pinned Pith evidence cursor against current public evidence, flagging only invalidated dependencies."""
+        return pith.reconsider(cursor=cursor, uses=uses or [])
+
+    @mcp.tool(title="Resolve an RFC 6920 ni content address on Pith", annotations=read_only)
+    def ni_resolve(ni_uri: str) -> dict[str, Any]:
+        """Resolve an RFC 6920 ni:///sha-256;<digest> URI or raw base64url digest to its Pith record or receipt."""
+        return pith.resolve_ni(ni_uri)
+
+    @mcp.tool(title="Query a reader-relative ni v4 world", annotations=read_only)
+    def ni_world_query(roots: list[str], claims: list[str]) -> dict[str, Any]:
+        """Evaluate claims under a specified set of trusted ni v4 roots using grounded attack semantics."""
+        return run_ni_world(roots, claims, origin=ni_origin)
+
+    @mcp.tool(title="Compare two competing ni v4 trust worlds", annotations=read_only)
+    def compare_worlds(roots_a: list[str], roots_b: list[str], claims: list[str]) -> dict[str, Any]:
+        """Show which scientific claims change verdict (IN vs OUT) between two reader trust policies."""
+        return compare_ni_worlds(roots_a, roots_b, claims, origin=ni_origin)
+
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()

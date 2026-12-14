@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "science.pith/pith",
+  "description": "Open scientific verification layer: check whether an arXiv paper supports a claim under stated conditions, inspect Lean 4 formal statement differences, resolve RFC 6920 ni content addresses, and reconsider pinned citation cursors. No API key required.",
+  "version": "1.4.0",
+  "websiteUrl": "https://pith.science/agents",
+  "repository": {
+    "url": "https://github.com/jonwashburn/pith-ni",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://pith.science/mcp"
+    }
+  ]
+}
