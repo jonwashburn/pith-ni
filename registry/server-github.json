@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jonwashburn/pith-ni",
+  "description": "Open scientific claim checks, Lean 4 diffs, and RFC 6920 ni citation cursors (no key required).",
+  "version": "1.4.0",
+  "websiteUrl": "https://pith.science/agents",
+  "repository": {
+    "url": "https://github.com/jonwashburn/pith-ni",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://pith.science/mcp"
+    }
+  ]
+}

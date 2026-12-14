@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createPublicKey, verify } from "node:crypto";
+import {
+  NI_G_SEM_HEX,
+  canonicalJsonString,
+  generateEd25519Keypair,
+  signPithEnvelope,
+} from "../src/index.ts";
+
+test("signPithEnvelope creates valid Ed25519 signature over canonical pith-nhitl-v1 JSON", () => {
+  const { privateKeyPem, publicKeyHex } = generateEd25519Keypair();
+  const signed = signPithEnvelope({
+    privateKeyPem,
+    kind: "counterexample",
+    targetId: "1610.06546",
+    targetVersion: "v1",
+    payload: { counterexample: "x = 0 violates A(x) = 1" },
+  });
+  assert.equal(signed.public_key_hex, publicKeyHex);
+  const canonical = {
+    protocol: "pith-nhitl-v1",
+    g_sem: NI_G_SEM_HEX,
+    kind: signed.kind,
+    target_source_kind: signed.target_source_kind,
+    target_id: signed.target_id,
+    target_version: signed.target_version,
+    idempotency_key: signed.idempotency_key,
+    public_key_hex: signed.public_key_hex,
+    payload: signed.payload,
+  };
+  // Reconstruct SPKI DER for raw 32-byte Ed25519 pubkey
+  const spkiPrefix = Buffer.from("302a300506032b6570032100", "hex");
+  const pubKey = createPublicKey({
+    key: Buffer.concat([spkiPrefix, Buffer.from(publicKeyHex, "hex")]),
+    format: "der",
+    type: "spki",
+  });
+  const ok = verify(
+    null,
+    Buffer.from(canonicalJsonString(canonical), "utf8"),
+    pubKey,
+    Buffer.from(String(signed.signature_hex), "hex"),
+  );
+  assert.equal(ok, true);
+});
