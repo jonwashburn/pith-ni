@@ -11,9 +11,24 @@
       "default": "./dist/index.js"
     }
   },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "test": "node --test test/sdk.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jonwashburn/pith-ni.git",
+    "directory": "packages/ts"
+  },
+  "homepage": "https://pith.science/ni",
+  "publishConfig": {
+    "access": "public"
   },
   "license": "MIT",
   "engines": {

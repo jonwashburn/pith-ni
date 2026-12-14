@@ -1,0 +1,67 @@
+name: Publish Packages (PyPI & npm)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  publish-pypi:
+    name: Build & Publish pith-ni to PyPI
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build & test dependencies
+        run: python -m pip install --upgrade pip build twine pytest -e .
+      - name: Run Python SDK tests
+        run: pytest -v tests/test_sdk.py
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Verify distributions
+        run: twine check dist/*
+      - name: Publish pith-ni to PyPI via Trusted Publishing (OIDC)
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-npm:
+    name: Build & Publish @pith-science/ni to npm
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Install TypeScript compiler and Node types (build-time only)
+        run: npm install --no-save typescript @types/node
+      - name: Compile TypeScript SDK into dist/
+        working-directory: packages/ts
+        run: ../../node_modules/.bin/tsc -p tsconfig.json
+      - name: Run TypeScript SDK tests and compiled dist smoke test
+        working-directory: packages/ts
+        run: |
+          node --test test/sdk.test.mjs
+          node -e 'import("./dist/index.js").then(m => { const kp = m.generateEd25519Keypair(); if (!kp.publicKeyHex || kp.publicKeyHex.length !== 64) process.exit(1); console.log("dist smoke OK:", kp.publicKeyHex.slice(0, 12)); })'
+      - name: Copy README and LICENSE into package directory
+        run: |
+          cp README.md packages/ts/README.md
+          cp LICENSE packages/ts/LICENSE
+      - name: Publish @pith-science/ni to npm
+        working-directory: packages/ts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
