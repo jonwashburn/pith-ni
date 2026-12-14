@@ -132,6 +132,12 @@ def main() -> None:
         """Show which scientific claims change verdict (IN vs OUT) between two reader trust policies."""
         return compare_ni_worlds(roots_a, roots_b, claims, origin=ni_origin)
 
+    @mcp.tool(title="Route any arXiv paper into the 24,807-paper live ni v4 formal graph", annotations=read_only)
+    def lookup_formal_paper(arxiv_id: str, include_pith_detail: bool = True) -> dict[str, Any]:
+        """Locate an arXiv paper's exact live ni v4 shard root across the 24,807-paper Lean 4 formal graph
+        (plus megatheorem, conflict, and open formal-conjecture roots) and fetch Pith's Lean 4 detail."""
+        return pith.lookup_formal_paper(arxiv_id, include_pith_detail=include_pith_detail)
+
     mcp.run()
 
 

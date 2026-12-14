@@ -12,7 +12,9 @@ from pith_ni import (
     NI_G_SEM_HEX,
     PithClient,
     canonical_json_bytes,
+    formal_shard_for_paper,
     generate_ed25519_keypair,
+    normalize_paper_atom,
     sign_pith_envelope,
 )
 
@@ -66,3 +68,12 @@ def test_citation_watch_discovers_arxiv_ids(tmp_path: Path):
     doc.write_text("We build on arXiv:1610.06546v3 and 1403.3985v1 and 1502.00612.\n", encoding="utf-8")
     ids = citation_watch.discover_arxiv_ids([str(tmp_path)])
     assert ids == ["1403.3985", "1502.00612", "1610.06546"]
+
+
+def test_formal_shard_routing_is_deterministic_and_version_invariant():
+    assert normalize_paper_atom("arXiv:2410.23383v2") == "arxiv_2410_23383"
+    a1, b1, k1 = formal_shard_for_paper("2410.23383")
+    a2, b2, k2 = formal_shard_for_paper("arXiv:2410.23383v1")
+    assert (a1, b1, k1) == (a2, b2, k2)
+    assert 0 <= b1 < 32
+    assert k1 == f"shard_{b1:02d}"

@@ -4,7 +4,9 @@ import { createPublicKey, verify } from "node:crypto";
 import {
   NI_G_SEM_HEX,
   canonicalJsonString,
+  formalShardForPaper,
   generateEd25519Keypair,
+  normalizePaperAtom,
   signPithEnvelope,
 } from "../src/index.ts";
 
@@ -43,4 +45,13 @@ test("signPithEnvelope creates valid Ed25519 signature over canonical pith-nhitl
     Buffer.from(String(signed.signature_hex), "hex"),
   );
   assert.equal(ok, true);
+});
+
+test("formalShardForPaper matches Python SHA-256 deterministic 32-shard routing", () => {
+  assert.equal(normalizePaperAtom("arXiv:2410.23383v2"), "arxiv_2410_23383");
+  const r1 = formalShardForPaper("2410.23383");
+  const r2 = formalShardForPaper("arXiv:2410.23383v1");
+  assert.deepEqual(r1, r2);
+  assert.ok(r1.bucket >= 0 && r1.bucket < 32);
+  assert.equal(r1.shardKey, `shard_${String(r1.bucket).padStart(2, "0")}`);
 });

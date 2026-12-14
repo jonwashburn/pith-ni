@@ -20,7 +20,13 @@ claude mcp add --transport http pith https://pith.science/mcp
 
 All 27 tools on `https://pith.science/mcp` are read-only with zero API key required, including `check_claim_use` and `reconsider_uses`.
 
-### 3. Python SDK (`Check -> Remember -> Reconsider`)
+### 3. Python SDK (`pip install pith-ni`)
+
+```bash
+pip install pith-ni
+# Optional local MCP server:
+pip install 'pith-ni[mcp]'
+```
 
 ```python
 from pith_ni import PithClient
@@ -29,13 +35,28 @@ pith = PithClient(state_path=".pith-ni-cursors.json")
 result = pith.check("1610.06546", "Under A(1) = 1, qubitization achieves optimal query complexity.")
 pith.remember(result, use_id="report/sec-3-bound")
 
+# Route any of 24,807 Lean 4 formalized papers to its exact live ni v4 shard root:
+formal = pith.lookup_formal_paper("2410.23383")
+
 # Weeks later, after a correction or formal counterexample arrives:
 changes = pith.reconsider()
 ```
 
-### 4. TypeScript SDK (Node 20+, zero dependencies)
+### 4. TypeScript SDK (`npm install @pith-science/ni`, Node 20+, zero dependencies)
 
-See [`packages/ts/src/index.ts`](packages/ts/src/index.ts) for `checkClaim`, `reconsiderUses`, `resolveNi`, and local Ed25519 `signPithEnvelope`.
+```bash
+npm install @pith-science/ni
+```
+
+See [`packages/ts/src/index.ts`](packages/ts/src/index.ts) for `checkClaim`, `reconsiderUses`, `resolveNi`, `lookupFormalPaper`, `formalShardForPaper`, and local Ed25519 `signPithEnvelope`.
+
+## Full 24,807-Paper Lean 4 Formal Graph on `ni` v4
+
+All 24,807 formalized math and computer science works (6.26 million Lean 4 theorems, 67,938 recorded statement differences, 214 megatheorem-axiom works, and 60 open Lean 4 conjectures from Apache-2.0 `google-deepmind/formal-papers` and `google-deepmind/formal-conjectures`) are live on `https://distinction.one/v4/ni` across 35 public `ni` roots (32 content-sharded roots + megatheorems/conflicts + open conjectures + directory root `fbb444296528d3b602ab4c1c34e1e06d41f774b9b4ca1b6143fded5ba39ab983`):
+
+- Live directory manifest: `https://distinction.one/ni/pith-formal-index.json`
+- CLI lookup: `pith-ni formal 2410.23383`
+- Deterministic shard routing: `bucket = sha256(paper_atom)[0] & 31` (matching across Python and TypeScript)
 
 ## Live Competing-Worlds Demo on `ni` v4
 

@@ -36,6 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     p_demo = sub.add_parser("demo-worlds", help="Run the live BICEP2 vs Planck and Low & Chuang competing-worlds demo on distinction.one")
     p_demo.add_argument("--origin", default=DEFAULT_NI_ORIGIN)
 
+    p_formal = sub.add_parser("formal", help="Route any arXiv paper into the 24,807-paper live ni v4 formal graph and fetch Pith Lean 4 detail")
+    p_formal.add_argument("arxiv_id", help="arXiv paper ID (e.g. 2410.23383 or 1610.06546)")
+    p_formal.add_argument("--no-pith", action="store_true", help="Return only ni shard routing without fetching Pith detail")
+    p_formal.add_argument("--origin", default=DEFAULT_PITH_ORIGIN)
+
     args = parser.parse_args(argv)
     if args.cmd == "check":
         client = PithClient(pith_origin=args.origin, state_path=args.state)
@@ -66,6 +71,11 @@ def main(argv: list[str] | None = None) -> int:
             claims,
             origin=args.origin,
         )
+        print(json.dumps(out, indent=2))
+        return 0
+    if args.cmd == "formal":
+        client = PithClient(pith_origin=args.origin)
+        out = client.lookup_formal_paper(args.arxiv_id, include_pith_detail=not args.no_pith)
         print(json.dumps(out, indent=2))
         return 0
     return 1

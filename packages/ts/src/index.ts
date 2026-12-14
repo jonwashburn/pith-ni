@@ -1,8 +1,36 @@
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 
 export const DEFAULT_PITH_ORIGIN = "https://pith.science";
+export const DEFAULT_NI_ORIGIN = "https://distinction.one";
+export const DEFAULT_FORMAL_INDEX_URL = "https://distinction.one/ni/pith-formal-index.json";
+export const NI_FORMAL_SHARD_COUNT = 32;
 export const NI_G_SEM_HEX = "848c188a536ff141c3bab064cc5cad696b8f90eb7b115bbca418b4721690ffbf";
 export const NI_G_SEM_URI = "ni:///sha-256;hIwYilNv8UHDurBkzFytaWuPkOt7EVu8pBi0chaQ_78";
+
+export function normalizePaperAtom(arxivOrSlug: string): string {
+  let raw = arxivOrSlug.trim().replace(/^arxiv:\s*/i, "").replace(/v\d+$/, "");
+  if (/^\d{4}\.\d{4,5}$/.test(raw) || /^[a-z-]+\/\d{7}$/i.test(raw)) {
+    raw = `arxiv_${raw}`;
+  }
+  let atom = raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  if (!atom) atom = "unknown";
+  if (!/^[a-z]/.test(atom)) atom = `w_${atom}`;
+  return atom.slice(0, 64);
+}
+
+export function formalShardForPaper(
+  arxivOrSlug: string,
+  numShards = NI_FORMAL_SHARD_COUNT,
+): { paperAtom: string; bucket: number; shardKey: string } {
+  const paperAtom = normalizePaperAtom(arxivOrSlug);
+  const firstByte = createHash("sha256").update(paperAtom, "ascii").digest()[0];
+  const bucket = firstByte & (numShards - 1);
+  return {
+    paperAtom,
+    bucket,
+    shardKey: `shard_${String(bucket).padStart(2, "0")}`,
+  };
+}
 
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
@@ -105,4 +133,41 @@ export async function reconsiderUses(
     body: JSON.stringify({ cursor, uses }),
   });
   return (await res.json()) as Record<string, unknown>;
+}
+
+export async function fetchFormalIndex(indexUrl = DEFAULT_FORMAL_INDEX_URL): Promise<Record<string, unknown>> {
+  const res = await fetch(indexUrl, { headers: { Accept: "application/json" } });
+  return (await res.json()) as Record<string, unknown>;
+}
+
+export async function lookupFormalPaper(
+  arxivId: string,
+  opts: { indexUrl?: string; pithOrigin?: string; includePithDetail?: boolean } = {},
+): Promise<Record<string, unknown>> {
+  const cleanId = arxivId.trim().replace(/^arxiv:\s*/i, "").replace(/v\d+$/, "");
+  const { paperAtom, bucket, shardKey } = formalShardForPaper(cleanId);
+  const idx = await fetchFormalIndex(opts.indexUrl ?? DEFAULT_FORMAL_INDEX_URL);
+  const shards = (idx.shards as Record<string, string> | undefined) ?? {};
+  const shardRoot = shards[shardKey] ?? null;
+  const out: Record<string, unknown> = {
+    ok: Boolean(shardRoot),
+    arxiv_id: cleanId,
+    paper_atom: paperAtom,
+    shard_bucket: bucket,
+    shard_key: shardKey,
+    shard_root: shardRoot,
+    directory_root: idx.directory_root ?? null,
+    megatheorems_and_conflicts_root: idx.megatheorems_and_conflicts_root ?? null,
+    formal_conjectures_root: idx.formal_conjectures_root ?? null,
+    ni_origin: idx.origin ?? DEFAULT_NI_ORIGIN,
+    totals: idx.totals ?? null,
+  };
+  if (opts.includePithDetail !== false) {
+    const pithOrigin = (opts.pithOrigin ?? DEFAULT_PITH_ORIGIN).replace(/\/$/, "");
+    const res = await fetch(`${pithOrigin}/api/v1/papers/${encodeURIComponent(cleanId)}/formal`, {
+      headers: { Accept: "application/json" },
+    });
+    out.pith_formal = (await res.json()) as Record<string, unknown>;
+  }
+  return out;
 }

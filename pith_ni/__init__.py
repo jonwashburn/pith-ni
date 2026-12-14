@@ -2,25 +2,33 @@
 
 from .client import (
     DEFAULT_ENCLAVE_ORIGIN,
+    DEFAULT_FORMAL_INDEX_URL,
     DEFAULT_NI_ORIGIN,
     DEFAULT_PITH_ORIGIN,
+    NI_FORMAL_SHARD_COUNT,
     NI_G_SEM_HEX,
     NI_G_SEM_URI,
     PithClient,
     canonical_json_bytes,
+    formal_shard_for_paper,
     generate_ed25519_keypair,
+    normalize_paper_atom,
     sign_pith_envelope,
 )
 
 __all__ = [
     "DEFAULT_ENCLAVE_ORIGIN",
+    "DEFAULT_FORMAL_INDEX_URL",
     "DEFAULT_NI_ORIGIN",
     "DEFAULT_PITH_ORIGIN",
+    "NI_FORMAL_SHARD_COUNT",
     "NI_G_SEM_HEX",
     "NI_G_SEM_URI",
     "PithClient",
     "canonical_json_bytes",
+    "formal_shard_for_paper",
     "generate_ed25519_keypair",
+    "normalize_paper_atom",
     "sign_pith_envelope",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

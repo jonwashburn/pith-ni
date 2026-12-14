@@ -6,7 +6,9 @@ Zero accounts, zero API keys, zero external HTTP dependencies (stdlib urllib).
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,8 +26,32 @@ from cryptography.hazmat.primitives.serialization import (
 DEFAULT_PITH_ORIGIN = "https://pith.science"
 DEFAULT_NI_ORIGIN = "https://distinction.one"
 DEFAULT_ENCLAVE_ORIGIN = "https://enclave.distinction.one"
+DEFAULT_FORMAL_INDEX_URL = "https://distinction.one/ni/pith-formal-index.json"
+NI_FORMAL_SHARD_COUNT = 32
 NI_G_SEM_HEX = "848c188a536ff141c3bab064cc5cad696b8f90eb7b115bbca418b4721690ffbf"
 NI_G_SEM_URI = "ni:///sha-256;hIwYilNv8UHDurBkzFytaWuPkOt7EVu8pBi0chaQ_78"
+
+
+def normalize_paper_atom(arxiv_or_slug: str) -> str:
+    """Normalize an arXiv ID (e.g. '1610.06546v3' or 'arXiv:2410.23383') into its canonical ni atom."""
+    raw = arxiv_or_slug.strip()
+    raw = re.sub(r"^arxiv:\s*", "", raw, flags=re.IGNORECASE)
+    raw = re.sub(r"v\d+$", "", raw)
+    if re.fullmatch(r"\d{4}\.\d{4,5}", raw) or re.fullmatch(r"[a-z\-]+/\d{7}", raw, flags=re.IGNORECASE):
+        raw = f"arxiv_{raw}"
+    atom = re.sub(r"[^a-z0-9_]+", "_", raw.lower()).strip("_")
+    if not atom:
+        atom = "unknown"
+    if not atom[0].isalpha():
+        atom = f"w_{atom}"
+    return atom[:64]
+
+
+def formal_shard_for_paper(arxiv_or_slug: str, *, num_shards: int = NI_FORMAL_SHARD_COUNT) -> tuple[str, int, str]:
+    """Deterministically route any paper to its ni v4 formal shard bucket (atom, bucket, 'shard_XX')."""
+    atom = normalize_paper_atom(arxiv_or_slug)
+    bucket = hashlib.sha256(atom.encode("ascii")).digest()[0] & (num_shards - 1)
+    return atom, bucket, f"shard_{bucket:02d}"
 
 
 def canonical_json_bytes(obj: Any) -> bytes:
@@ -226,6 +252,54 @@ class PithClient:
         """Fetch read-only receipt and disposition status for a signed submission."""
         safe = urllib.parse.quote(receipt_id.strip(), safe="")
         return self._request_json("GET", f"/api/v1/agent/submissions/{safe}")
+
+    def formal_index(self, *, index_url: str = DEFAULT_FORMAL_INDEX_URL) -> dict[str, Any]:
+        """Fetch the live 35-root Pith + DeepMind Lean 4 formal graph directory manifest from distinction.one."""
+        req = urllib.request.Request(
+            index_url,
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.2.0"},
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def lookup_formal_paper(
+        self,
+        arxiv_id: str,
+        *,
+        index_url: str = DEFAULT_FORMAL_INDEX_URL,
+        include_pith_detail: bool = True,
+    ) -> dict[str, Any]:
+        """Route any arXiv paper to its exact live ni v4 shard root in the 24,807-paper formal graph
+        and optionally fetch Pith's per-paper Lean 4 formalization detail."""
+        clean_id = re.sub(r"^arxiv:\s*", "", arxiv_id.strip(), flags=re.IGNORECASE)
+        clean_id = re.sub(r"v\d+$", "", clean_id)
+        atom, bucket, shard_key = formal_shard_for_paper(clean_id)
+        idx = self.formal_index(index_url=index_url)
+        shard_root = (idx.get("shards") or {}).get(shard_key)
+        out: dict[str, Any] = {
+            "ok": bool(shard_root),
+            "arxiv_id": clean_id,
+            "paper_atom": atom,
+            "shard_bucket": bucket,
+            "shard_key": shard_key,
+            "shard_root": shard_root,
+            "directory_root": idx.get("directory_root"),
+            "megatheorems_and_conflicts_root": idx.get("megatheorems_and_conflicts_root"),
+            "formal_conjectures_root": idx.get("formal_conjectures_root"),
+            "ni_origin": idx.get("origin", DEFAULT_NI_ORIGIN),
+            "totals": idx.get("totals"),
+            "ni_world_query_examples": [
+                f"? {{ +root:#{shard_root} }} : + formal_work({atom}, notes)",
+                f"? {{ +root:#{shard_root} }} : + formal_work({atom}, standard)",
+                f"? {{ +root:#{shard_root} }} : + formal_work({atom}, megatheorems)",
+            ]
+            if shard_root
+            else [],
+        }
+        if include_pith_detail:
+            safe = urllib.parse.quote(clean_id, safe="")
+            out["pith_formal"] = self._request_json("GET", f"/api/v1/papers/{safe}/formal")
+        return out
 
     def _save_state(self) -> None:
         if not self.state_path:
