@@ -125,7 +125,7 @@ class PithClient:
 
     def _request_json(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         url = f"{self.pith_origin}{path}"
-        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.0"}
+        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.1"}
         data = None
         if body is not None:
             data = json.dumps(body).encode("utf-8")
@@ -258,7 +258,7 @@ class PithClient:
         """Fetch the live 35-root Pith + DeepMind Lean 4 formal graph directory manifest from distinction.one."""
         req = urllib.request.Request(
             index_url,
-            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.0"},
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.1"},
         )
         with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -306,7 +306,7 @@ class PithClient:
         url = f"{market_origin.rstrip('/')}{path}"
         req = urllib.request.Request(
             url,
-            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.0"},
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.1"},
             method="GET",
         )
         try:

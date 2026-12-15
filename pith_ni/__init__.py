@@ -33,4 +33,4 @@ __all__ = [
     "normalize_paper_atom",
     "sign_pith_envelope",
 ]
-__version__ = "0.3.0"
+__version__ = "0.3.1"
