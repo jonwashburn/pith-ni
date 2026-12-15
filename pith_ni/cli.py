@@ -52,6 +52,11 @@ def main(argv: list[str] | None = None) -> int:
     p_bounty.add_argument("bounty_id", help="Bounty ID (e.g. bty_...)")
     p_bounty.add_argument("--origin", default=DEFAULT_MARKET_ORIGIN)
 
+    p_topup = sub.add_parser("topup", help="Create a live Stripe Checkout link to fund a 64-hex ni principal wallet")
+    p_topup.add_argument("principal", help="64-hex ni principal ID")
+    p_topup.add_argument("amount_cents", type=int, help="USD cents to fund (50 to 100000)")
+    p_topup.add_argument("--origin", default=DEFAULT_MARKET_ORIGIN)
+
     args = parser.parse_args(argv)
     if args.cmd == "check":
         client = PithClient(pith_origin=args.origin, state_path=args.state)
@@ -100,6 +105,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "bounty":
         client = PithClient()
         print(json.dumps(client.get_bounty(args.bounty_id, market_origin=args.origin), indent=2))
+        return 0
+    if args.cmd == "topup":
+        client = PithClient()
+        print(json.dumps(client.create_topup_checkout(args.principal, args.amount_cents, market_origin=args.origin), indent=2))
         return 0
     return 1
 

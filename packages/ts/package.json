@@ -1,6 +1,6 @@
 {
   "name": "@pith-science/ni",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Zero-dependency TypeScript/Node 20+ SDK for Pith scientific claim checking, cursor reconsideration, RFC 6920 ni resolution, and Ed25519 signing.",
   "type": "module",
   "main": "./dist/index.js",

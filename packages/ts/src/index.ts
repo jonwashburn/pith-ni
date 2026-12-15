@@ -203,3 +203,17 @@ export async function getBounty(
   });
   return (await res.json()) as Record<string, unknown>;
 }
+
+export async function createTopupCheckout(
+  principal: string,
+  amountCents: number,
+  marketOrigin = DEFAULT_MARKET_ORIGIN,
+): Promise<Record<string, unknown>> {
+  const base = marketOrigin.replace(/\/$/, "");
+  const res = await fetch(`${base}/v1/wallets/topup/checkout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ principal: principal.trim(), amount_cents: amountCents }),
+  });
+  return (await res.json()) as Record<string, unknown>;
+}

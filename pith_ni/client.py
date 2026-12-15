@@ -125,7 +125,7 @@ class PithClient:
 
     def _request_json(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         url = f"{self.pith_origin}{path}"
-        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.1"}
+        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.2"}
         data = None
         if body is not None:
             data = json.dumps(body).encode("utf-8")
@@ -258,7 +258,7 @@ class PithClient:
         """Fetch the live 35-root Pith + DeepMind Lean 4 formal graph directory manifest from distinction.one."""
         req = urllib.request.Request(
             index_url,
-            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.1"},
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.2"},
         )
         with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -306,7 +306,7 @@ class PithClient:
         url = f"{market_origin.rstrip('/')}{path}"
         req = urllib.request.Request(
             url,
-            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.1"},
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.2"},
             method="GET",
         )
         try:
@@ -341,6 +341,38 @@ class PithClient:
         """Fetch public terms, canonical ni URI, and commit/reveal deadlines for a single bounty."""
         safe = urllib.parse.quote(bounty_id.strip(), safe="")
         return self._market_get(f"/v1/bounties/{safe}", market_origin=market_origin)
+
+    def create_topup_checkout(
+        self,
+        principal: str,
+        amount_cents: int,
+        *,
+        market_origin: str = DEFAULT_MARKET_ORIGIN,
+    ) -> dict[str, Any]:
+        """Create a live self-serve Stripe Checkout session (USD 0.50 to 1000.00) to fund an ni principal wallet."""
+        url = f"{market_origin.rstrip('/')}/v1/wallets/topup/checkout"
+        data = json.dumps({"principal": principal.strip(), "amount_cents": int(amount_cents)}).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "User-Agent": "pith-ni-sdk/0.3.2",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                err_obj = json.loads(raw)
+            except Exception:
+                err_obj = {"ok": False, "error": raw[:300]}
+            err_obj["http_status"] = exc.code
+            return err_obj
 
     def _save_state(self) -> None:
         if not self.state_path:
