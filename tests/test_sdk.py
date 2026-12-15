@@ -77,3 +77,19 @@ def test_formal_shard_routing_is_deterministic_and_version_invariant():
     assert (a1, b1, k1) == (a2, b2, k2)
     assert 0 <= b1 < 32
     assert k1 == f"shard_{b1:02d}"
+
+
+def test_market_client_builds_expected_routes(monkeypatch):
+    seen: list[tuple[str, str]] = []
+
+    def fake_market_get(self, path: str, *, market_origin: str = "https://distinction.one"):
+        seen.append((market_origin, path))
+        return {"ok": True, "path": path}
+
+    monkeypatch.setattr(PithClient, "_market_get", fake_market_get)
+    c = PithClient()
+    assert c.market_status()["path"] == "/.well-known/nhitl-market"
+    assert c.list_open_bounties()["path"] == "/v1/bounties/open"
+    assert c.list_open_bounties(domain=4)["path"] == "/v1/bounties/open?domain=4"
+    assert c.get_bounty("bty_demo_123")["path"] == "/v1/bounties/bty_demo_123"
+    assert len(seen) == 4

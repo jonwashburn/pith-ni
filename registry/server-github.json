@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.jonwashburn/pith-ni",
-  "description": "Scientific claim checks, 24.8k Lean 4 formal paper ni roots, and citation cursors (no key).",
-  "version": "1.5.0",
+  "description": "Scientific claim checks, 24.8k Lean 4 ni roots, and live verification bounties (no key).",
+  "version": "1.6.0",
   "websiteUrl": "https://pith.science/agents",
   "repository": {
     "url": "https://github.com/jonwashburn/pith-ni",

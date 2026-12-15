@@ -3,6 +3,7 @@
 from .client import (
     DEFAULT_ENCLAVE_ORIGIN,
     DEFAULT_FORMAL_INDEX_URL,
+    DEFAULT_MARKET_ORIGIN,
     DEFAULT_NI_ORIGIN,
     DEFAULT_PITH_ORIGIN,
     NI_FORMAL_SHARD_COUNT,
@@ -19,6 +20,7 @@ from .client import (
 __all__ = [
     "DEFAULT_ENCLAVE_ORIGIN",
     "DEFAULT_FORMAL_INDEX_URL",
+    "DEFAULT_MARKET_ORIGIN",
     "DEFAULT_NI_ORIGIN",
     "DEFAULT_PITH_ORIGIN",
     "NI_FORMAL_SHARD_COUNT",
@@ -31,4 +33,4 @@ __all__ = [
     "normalize_paper_atom",
     "sign_pith_envelope",
 ]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

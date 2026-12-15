@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .client import DEFAULT_NI_ORIGIN, DEFAULT_PITH_ORIGIN, PithClient
+from .client import DEFAULT_MARKET_ORIGIN, DEFAULT_NI_ORIGIN, DEFAULT_PITH_ORIGIN, PithClient
 from .mcp_server import compare_ni_worlds
 
 PITH_PUBLIC_ROOT_CLAIMS = "51298c0523542c2fd8b07643419edbf775edb1086316b65e5bc8eba9554ad893"
@@ -40,6 +40,17 @@ def main(argv: list[str] | None = None) -> int:
     p_formal.add_argument("arxiv_id", help="arXiv paper ID (e.g. 2410.23383 or 1610.06546)")
     p_formal.add_argument("--no-pith", action="store_true", help="Return only ni shard routing without fetching Pith detail")
     p_formal.add_argument("--origin", default=DEFAULT_PITH_ORIGIN)
+
+    p_mstatus = sub.add_parser("market-status", help="Fetch live status and verifier pins for the ni public-science verification market")
+    p_mstatus.add_argument("--origin", default=DEFAULT_MARKET_ORIGIN)
+
+    p_bounties = sub.add_parser("bounties", help="List open proof-gated public-science verification bounties on distinction.one")
+    p_bounties.add_argument("--domain", default=None, help="Optional domain filter (1=khop, 2=exact_math, 3=python, 4=lean4)")
+    p_bounties.add_argument("--origin", default=DEFAULT_MARKET_ORIGIN)
+
+    p_bounty = sub.add_parser("bounty", help="Inspect a single open or settled public-science bounty by ID")
+    p_bounty.add_argument("bounty_id", help="Bounty ID (e.g. bty_...)")
+    p_bounty.add_argument("--origin", default=DEFAULT_MARKET_ORIGIN)
 
     args = parser.parse_args(argv)
     if args.cmd == "check":
@@ -77,6 +88,18 @@ def main(argv: list[str] | None = None) -> int:
         client = PithClient(pith_origin=args.origin)
         out = client.lookup_formal_paper(args.arxiv_id, include_pith_detail=not args.no_pith)
         print(json.dumps(out, indent=2))
+        return 0
+    if args.cmd == "market-status":
+        client = PithClient()
+        print(json.dumps(client.market_status(market_origin=args.origin), indent=2))
+        return 0
+    if args.cmd == "bounties":
+        client = PithClient()
+        print(json.dumps(client.list_open_bounties(domain=args.domain, market_origin=args.origin), indent=2))
+        return 0
+    if args.cmd == "bounty":
+        client = PithClient()
+        print(json.dumps(client.get_bounty(args.bounty_id, market_origin=args.origin), indent=2))
         return 0
     return 1
 

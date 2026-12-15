@@ -16,7 +16,7 @@ import shutil
 import subprocess
 from typing import Any
 
-from .client import DEFAULT_NI_ORIGIN, DEFAULT_PITH_ORIGIN, PithClient
+from .client import DEFAULT_MARKET_ORIGIN, DEFAULT_NI_ORIGIN, DEFAULT_PITH_ORIGIN, PithClient
 
 
 def _find_ni_agent() -> str | None:
@@ -137,6 +137,26 @@ def main() -> None:
         """Locate an arXiv paper's exact live ni v4 shard root across the 24,807-paper Lean 4 formal graph
         (plus megatheorem, conflict, and open formal-conjecture roots) and fetch Pith's Lean 4 detail."""
         return pith.lookup_formal_paper(arxiv_id, include_pith_detail=include_pith_detail)
+
+    @mcp.tool(title="Inspect live ni verification market status and verifier pins", annotations=read_only)
+    def market_status() -> dict[str, Any]:
+        """Return live public health, verifier digests, Lean 4 toolchain readiness, and open-bounty counts
+        from the ni verified-truth market at distinction.one."""
+        market_origin = os.environ.get("NI_MARKET_ORIGIN", DEFAULT_MARKET_ORIGIN)
+        return pith.market_status(market_origin=market_origin)
+
+    @mcp.tool(title="List open proof-gated public-science verification bounties", annotations=read_only)
+    def list_open_bounties(domain: str = "") -> dict[str, Any]:
+        """Browse open proof-gated public-science bounties on distinction.one (Lean 4 proofs, Python sandbox
+        checks, exact math, and citation-graph queries). Pass domain='4' for Lean 4 bounties."""
+        market_origin = os.environ.get("NI_MARKET_ORIGIN", DEFAULT_MARKET_ORIGIN)
+        return pith.list_open_bounties(domain=domain or None, market_origin=market_origin)
+
+    @mcp.tool(title="Get public terms and canonical ni URI for a specific verification bounty", annotations=read_only)
+    def get_bounty(bounty_id: str) -> dict[str, Any]:
+        """Fetch full canonical specification, commit/reveal deadlines, and verifier pins for one bounty ID."""
+        market_origin = os.environ.get("NI_MARKET_ORIGIN", DEFAULT_MARKET_ORIGIN)
+        return pith.get_bounty(bounty_id, market_origin=market_origin)
 
     mcp.run()
 

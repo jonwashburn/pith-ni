@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.serialization import (
 
 DEFAULT_PITH_ORIGIN = "https://pith.science"
 DEFAULT_NI_ORIGIN = "https://distinction.one"
+DEFAULT_MARKET_ORIGIN = DEFAULT_NI_ORIGIN
 DEFAULT_ENCLAVE_ORIGIN = "https://enclave.distinction.one"
 DEFAULT_FORMAL_INDEX_URL = "https://distinction.one/ni/pith-formal-index.json"
 NI_FORMAL_SHARD_COUNT = 32
@@ -124,7 +125,7 @@ class PithClient:
 
     def _request_json(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         url = f"{self.pith_origin}{path}"
-        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.1.0"}
+        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.0"}
         data = None
         if body is not None:
             data = json.dumps(body).encode("utf-8")
@@ -257,7 +258,7 @@ class PithClient:
         """Fetch the live 35-root Pith + DeepMind Lean 4 formal graph directory manifest from distinction.one."""
         req = urllib.request.Request(
             index_url,
-            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.2.0"},
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.0"},
         )
         with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -300,6 +301,46 @@ class PithClient:
             safe = urllib.parse.quote(clean_id, safe="")
             out["pith_formal"] = self._request_json("GET", f"/api/v1/papers/{safe}/formal")
         return out
+
+    def _market_get(self, path: str, *, market_origin: str = DEFAULT_MARKET_ORIGIN) -> dict[str, Any]:
+        url = f"{market_origin.rstrip('/')}{path}"
+        req = urllib.request.Request(
+            url,
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.0"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                err_obj = json.loads(raw)
+            except Exception:
+                err_obj = {"ok": False, "error": raw[:300]}
+            err_obj["http_status"] = exc.code
+            return err_obj
+
+    def market_status(self, *, market_origin: str = DEFAULT_MARKET_ORIGIN) -> dict[str, Any]:
+        """Fetch live public status, verifier pins, and open-bounty counts from the ni verification market."""
+        return self._market_get("/.well-known/nhitl-market", market_origin=market_origin)
+
+    def list_open_bounties(
+        self,
+        *,
+        domain: int | str | None = None,
+        market_origin: str = DEFAULT_MARKET_ORIGIN,
+    ) -> dict[str, Any]:
+        """List open proof-gated public-science verification bounties (optionally filtered by domain 1..4)."""
+        path = "/v1/bounties/open"
+        if domain is not None and str(domain).strip():
+            path += f"?domain={urllib.parse.quote(str(domain).strip(), safe='')}"
+        return self._market_get(path, market_origin=market_origin)
+
+    def get_bounty(self, bounty_id: str, *, market_origin: str = DEFAULT_MARKET_ORIGIN) -> dict[str, Any]:
+        """Fetch public terms, canonical ni URI, and commit/reveal deadlines for a single bounty."""
+        safe = urllib.parse.quote(bounty_id.strip(), safe="")
+        return self._market_get(f"/v1/bounties/{safe}", market_origin=market_origin)
 
     def _save_state(self) -> None:
         if not self.state_path:

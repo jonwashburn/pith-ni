@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createPublicKey, verify } from "node:crypto";
 import {
+  DEFAULT_MARKET_ORIGIN,
   NI_G_SEM_HEX,
   canonicalJsonString,
+  fetchMarketStatus,
   formalShardForPaper,
   generateEd25519Keypair,
+  getBounty,
+  listOpenBounties,
   normalizePaperAtom,
   signPithEnvelope,
 } from "../src/index.ts";
@@ -54,4 +58,28 @@ test("formalShardForPaper matches Python SHA-256 deterministic 32-shard routing"
   assert.deepEqual(r1, r2);
   assert.ok(r1.bucket >= 0 && r1.bucket < 32);
   assert.equal(r1.shardKey, `shard_${String(r1.bucket).padStart(2, "0")}`);
+});
+
+test("market helpers target distinction.one canonical endpoints", async () => {
+  assert.equal(DEFAULT_MARKET_ORIGIN, "https://distinction.one");
+  const seen = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    return { json: async () => ({ ok: true, url: String(url) }) };
+  };
+  try {
+    await fetchMarketStatus();
+    await listOpenBounties();
+    await listOpenBounties({ domain: 4 });
+    await getBounty("bty_demo_123");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  assert.deepEqual(seen, [
+    "https://distinction.one/.well-known/nhitl-market",
+    "https://distinction.one/v1/bounties/open",
+    "https://distinction.one/v1/bounties/open?domain=4",
+    "https://distinction.one/v1/bounties/bty_demo_123",
+  ]);
 });

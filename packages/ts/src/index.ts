@@ -2,6 +2,7 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sig
 
 export const DEFAULT_PITH_ORIGIN = "https://pith.science";
 export const DEFAULT_NI_ORIGIN = "https://distinction.one";
+export const DEFAULT_MARKET_ORIGIN = DEFAULT_NI_ORIGIN;
 export const DEFAULT_FORMAL_INDEX_URL = "https://distinction.one/ni/pith-formal-index.json";
 export const NI_FORMAL_SHARD_COUNT = 32;
 export const NI_G_SEM_HEX = "848c188a536ff141c3bab064cc5cad696b8f90eb7b115bbca418b4721690ffbf";
@@ -170,4 +171,35 @@ export async function lookupFormalPaper(
     out.pith_formal = (await res.json()) as Record<string, unknown>;
   }
   return out;
+}
+
+export async function fetchMarketStatus(marketOrigin = DEFAULT_MARKET_ORIGIN): Promise<Record<string, unknown>> {
+  const res = await fetch(`${marketOrigin.replace(/\/$/, "")}/.well-known/nhitl-market`, {
+    headers: { Accept: "application/json" },
+  });
+  return (await res.json()) as Record<string, unknown>;
+}
+
+export async function listOpenBounties(
+  opts: { domain?: number | string; marketOrigin?: string } = {},
+): Promise<Record<string, unknown>> {
+  const base = (opts.marketOrigin ?? DEFAULT_MARKET_ORIGIN).replace(/\/$/, "");
+  const query = opts.domain !== undefined && String(opts.domain).trim()
+    ? `?domain=${encodeURIComponent(String(opts.domain).trim())}`
+    : "";
+  const res = await fetch(`${base}/v1/bounties/open${query}`, {
+    headers: { Accept: "application/json" },
+  });
+  return (await res.json()) as Record<string, unknown>;
+}
+
+export async function getBounty(
+  bountyId: string,
+  marketOrigin = DEFAULT_MARKET_ORIGIN,
+): Promise<Record<string, unknown>> {
+  const base = marketOrigin.replace(/\/$/, "");
+  const res = await fetch(`${base}/v1/bounties/${encodeURIComponent(bountyId.trim())}`, {
+    headers: { Accept: "application/json" },
+  });
+  return (await res.json()) as Record<string, unknown>;
 }

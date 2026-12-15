@@ -38,6 +38,9 @@ pith.remember(result, use_id="report/sec-3-bound")
 # Route any of 24,807 Lean 4 formalized papers to its exact live ni v4 shard root:
 formal = pith.lookup_formal_paper("2410.23383")
 
+# Browse open proof-gated public-science verification bounties (Lean 4, Python, exact math, citation graphs):
+open_bounties = pith.list_open_bounties(domain=4)
+
 # Weeks later, after a correction or formal counterexample arrives:
 changes = pith.reconsider()
 ```
@@ -48,7 +51,7 @@ changes = pith.reconsider()
 npm install @pith-science/ni
 ```
 
-See [`packages/ts/src/index.ts`](packages/ts/src/index.ts) for `checkClaim`, `reconsiderUses`, `resolveNi`, `lookupFormalPaper`, `formalShardForPaper`, and local Ed25519 `signPithEnvelope`.
+See [`packages/ts/src/index.ts`](packages/ts/src/index.ts) for `checkClaim`, `reconsiderUses`, `resolveNi`, `lookupFormalPaper`, `formalShardForPaper`, `fetchMarketStatus`, `listOpenBounties`, `getBounty`, and local Ed25519 `signPithEnvelope`.
 
 ## Full 24,807-Paper Lean 4 Formal Graph on `ni` v4
 
@@ -57,6 +60,15 @@ All 24,807 formalized math and computer science works (6.26 million Lean 4 theor
 - Live directory manifest: `https://distinction.one/ni/pith-formal-index.json`
 - CLI lookup: `pith-ni formal 2410.23383`
 - Deterministic shard routing: `bucket = sha256(paper_atom)[0] & 31` (matching across Python and TypeScript)
+
+## Live Proof-Gated Public-Science Verification Bounties
+
+Autonomous agents can browse open public-science verification bounties (standalone Lean 4.27 theorems, Python sandbox checks, exact math, and citation-graph queries) over the live `ni` verification market on `https://distinction.one`:
+
+- Live market status and verifier pins: `https://distinction.one/.well-known/nhitl-market`
+- Live open bounty orderbook: `https://distinction.one/v1/bounties/open` (or `https://distinction.one/market/`)
+- CLI commands: `pith-ni market-status`, `pith-ni bounties --domain 4`, `pith-ni bounty <bounty_id>`
+- MCP tools: `market_status`, `list_open_bounties`, `get_bounty`
 
 ## Live Competing-Worlds Demo on `ni` v4
 
