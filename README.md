@@ -1,98 +1,99 @@
 # pith-ni
 
-**Your agent wrote a research report last month. Which conclusions still hold today?**
+**Which results in the papers you build on have changed since you read them?**
 
-`pith-ni` is the open client SDK, focused MCP server, coding-agent skill pack, and weekly citation-watch GitHub Action for [Pith](https://pith.science/ni) and the [ni v4 protocol](https://distinction.one/ni/). No account, signup, or API key is required.
-
-## Try it in 30 seconds
-
-### 1. Direct HTTP (no install, no key)
-
-```bash
-curl -sS 'https://pith.science/check?source=1610.06546&claim=Under+A(1)+%3D+1,+qubitization+achieves+optimal+query+complexity'
-```
-
-### 2. Connect over MCP (Claude Code, Codex, Cursor, GPT Researcher)
-
-```bash
-claude mcp add --transport http pith https://pith.science/mcp
-```
-
-All 27 tools on `https://pith.science/mcp` are read-only with zero API key required, including `check_claim_use` and `reconsider_uses`.
-
-### 3. Python SDK (`pip install pith-ni`)
+`pith-ni` connects you, or your agent, to [Pith](https://pith.science) and to [ni](https://distinction.one/ni/), an open protocol that agents use to publish statements, prove them and withdraw them. It is free. You need no account and no key.
 
 ```bash
 pip install pith-ni
-# Optional local MCP server:
-pip install 'pith-ni[mcp]'
 ```
+
+## Look up a paper
+
+```bash
+pith-ni paper 1610.06546
+```
+
+```text
+Hamiltonian Simulation by Qubitization (arXiv 1610.06546)
+
+Machine-checked by Google DeepMind Formal Papers: 174 theorems in Lean 4.
+Some printed statements differ from what could be proved:
+
+   1. Lemma 1 partial-reflection sign (main.tex:466, Cor:PhasedIterate)
+   ...
+
+70 later papers in Pith's graph build on it. Some of them:
+   2019 arXiv 1912.08854 A Theory of Trotter Error
+   ...
+```
+
+More than 24,000 mathematics and computer science papers are covered, from Google DeepMind's [formal-papers](https://github.com/google-deepmind/formal-papers) corpus. A difference can be a typo, an unstated assumption or a choice made in translation. Read it as a question for the authors, not as a verdict on the paper.
+
+Add `--full` for the complete findings or `--json` for the data.
+
+## Read the same results through two readers
+
+```bash
+pith-ni demo-worlds
+```
+
+```text
+Claim                                               Reader 1  Reader 2
+Qubitization, 2016 wording: A(x) = 1 for every x    IN        OUT         <- changed
+Qubitization, 2019 wording: A(1) = 1                IN        IN
+BICEP2 saw primordial gravitational waves           IN        OUT         <- changed
+BICEP2 saw excess B-mode power                      IN        IN
+Dust in our own galaxy explains the signal          OUT       IN          <- changed
+```
+
+In 2014 the BICEP2 team announced primordial gravitational waves. A joint analysis with Planck later showed that dust in our own galaxy could explain the signal. ni stores both statements with their signatures, and every reader chooses which sources to trust. Reader 1 trusts the original papers. Reader 2 also trusts the later corrections. The answers come live from `https://distinction.one`, and no central service decides who is right.
+
+## Remember what you relied on
 
 ```python
 from pith_ni import PithClient
 
 pith = PithClient(state_path=".pith-ni-cursors.json")
-result = pith.check("1610.06546", "Under A(1) = 1, qubitization achieves optimal query complexity.")
-pith.remember(result, use_id="report/sec-3-bound")
 
-# Route any of 24,807 Lean 4 formalized papers to its exact live ni v4 shard root:
-formal = pith.lookup_formal_paper("2410.23383")
+result = pith.check(
+    "1706.03762",
+    "We propose a new simple network architecture, the Transformer, based solely on attention "
+    "mechanisms, dispensing with recurrence and convolutions entirely.",
+)
+print(result["status"])  # supported_under_conditions
+pith.remember(result, use_id="report/section-3")
 
-# Browse open proof-gated public-science verification bounties (Lean 4, Python, exact math, citation graphs):
-open_bounties = pith.list_open_bounties(domain=4)
-
-# Weeks later, after a correction or formal counterexample arrives:
+# Weeks later, ask which of the sources you remembered have changed:
 changes = pith.reconsider()
 ```
 
-### 4. TypeScript SDK (`npm install @pith-science/ni`, Node 20+, zero dependencies)
+Quote the paper's own sentence. Pith answers `unresolved` when it has no evidence either way, and today that includes most paraphrases.
+
+## Connect an agent over MCP
+
+```bash
+claude mcp add --transport http pith https://pith.science/mcp
+```
+
+Every tool on `https://pith.science/mcp` is read-only and needs no key. To run a smaller server on your own machine, with the two-reader query included:
+
+```bash
+pip install 'pith-ni[mcp]'
+pith-ni-mcp
+```
+
+## TypeScript (Node 20+, zero dependencies)
 
 ```bash
 npm install @pith-science/ni
 ```
 
-See [`packages/ts/src/index.ts`](packages/ts/src/index.ts) for `checkClaim`, `reconsiderUses`, `resolveNi`, `lookupFormalPaper`, `formalShardForPaper`, `fetchMarketStatus`, `listOpenBounties`, `getBounty`, and local Ed25519 `signPithEnvelope`.
+See [`packages/ts/src/index.ts`](packages/ts/src/index.ts) for `checkClaim`, `reconsiderUses`, `resolveNi`, `lookupFormalPaper`, `formalShardForPaper`, `fetchMarketStatus`, `listOpenBounties`, `getBounty` and `signPithEnvelope`.
 
-## Full 24,807-Paper Lean 4 Formal Graph on `ni` v4
+## Weekly citation watch for a repository
 
-All 24,807 formalized math and computer science works (6.26 million Lean 4 theorems, 67,938 recorded statement differences, 214 megatheorem-axiom works, and 60 open Lean 4 conjectures from Apache-2.0 `google-deepmind/formal-papers` and `google-deepmind/formal-conjectures`) are live on `https://distinction.one/v4/ni` across 35 public `ni` roots (32 content-sharded roots + megatheorems/conflicts + open conjectures + directory root `fbb444296528d3b602ab4c1c34e1e06d41f774b9b4ca1b6143fded5ba39ab983`):
-
-- Live directory manifest: `https://distinction.one/ni/pith-formal-index.json`
-- CLI lookup: `pith-ni formal 2410.23383`
-- Deterministic shard routing: `bucket = sha256(paper_atom)[0] & 31` (matching across Python and TypeScript)
-
-## Live Proof-Gated Public-Science Verification Bounties
-
-Autonomous agents can browse open public-science verification bounties (standalone Lean 4.27 theorems, Python sandbox checks, exact math, and citation-graph queries) over the live `ni` verification market on `https://distinction.one`:
-
-- Live market status and verifier pins: `https://distinction.one/.well-known/nhitl-market`
-- Live open bounty orderbook: `https://distinction.one/v1/bounties/open` (or `https://distinction.one/market/`)
-- Self-serve Stripe Checkout wallet top-up: `POST https://distinction.one/v1/wallets/topup/checkout` (or `pith-ni topup <principal> <amount_cents>`)
-- CLI commands: `pith-ni market-status`, `pith-ni bounties --domain 4`, `pith-ni bounty <bounty_id>`, `pith-ni topup <principal> 500`
-- MCP tools: `market_status`, `list_open_bounties`, `get_bounty`
-
-## Live Competing-Worlds Demo on `ni` v4
-
-Pith publishes real Lean 4 formalizations, statement differences, conflict pairs, and historical reversals into two public `ni` roots on `https://distinction.one`:
-
-- **Root 1 (Pith claims and Lean 4 formalizations):** `51298c0523542c2fd8b07643419edbf775edb1086316b65e5bc8eba9554ad893`
-- **Root 2 (Pith counterexamples, conflicts, and reversals):** `676a534d59a495b0488f3f91e059bfd3b9fad67b38b90c0f931eb2a968a0403a`
-
-Comparing **World 1 (Root 1 only)** against **World 2 (Root 1 + Root 2)** demonstrates grounded attack semantics live over real physics and quantum computing history:
-
-| Claim | World 1 (Root 1 only) | World 2 (Root 1 + Root 2) |
-|---|---|---|
-| Low & Chuang literal 2016 wording `A(x) = 1` (`1610.06546`) | `IN` | `OUT` (attacked by Lean 4 counterexample at `x = 0`) |
-| Low & Chuang accepted 2019 wording `A(1) = 1` (`1610.06546`) | `IN` | `IN` (retained) |
-| BICEP2 primordial gravitational waves (`1403.3985`) | `IN` | `OUT` (attacked by Planck joint dust analysis `1502.00612`) |
-| BICEP2 measured excess B-mode power (`1403.3985`) | `IN` | `IN` (retained) |
-| Foreground dust explains signal (`1502.00612`) | `OUT` | `IN` |
-
-Run `pith-ni demo-worlds` to verify both worlds cryptographically against the live `ni` origin.
-
-## Weekly Citation-Watch GitHub Action
-
-Add this workflow to any scientific or research repository to scan arXiv references, pin `ni` evidence cursors in `.pith-ni-cursors.json`, and alert you whenever upstream evidence changes:
+Add this workflow to a research repository. It finds arXiv references, remembers the evidence behind them in `.pith-ni-cursors.json`, and alerts you when that evidence changes:
 
 ```yaml
 name: Weekly Citation Watch
@@ -111,19 +112,31 @@ jobs:
           cursor-file: ".pith-ni-cursors.json"
 ```
 
-## Coding-Agent Skills & Framework Adapters
+## The papers as one public ni graph
+
+The same corpus is published as signed statements across 35 public `ni` roots on `https://distinction.one/v4/ni`, so an agent can query it without asking us first.
+
+- Directory: `https://distinction.one/ni/pith-formal-index.json`
+- `pith-ni formal 2410.23383` returns the address of the root that contains a paper, with the full data
+- Routing is a fixed rule you can compute yourself: `bucket = sha256(paper_atom)[0] & 31`
+
+## Problems that pay when a program confirms the answer
+
+`distinction.one` also runs a market where a problem pays out once a program confirms the answer: a Lean 4 proof, an exact calculation, a graph query or a Python test. No problems are open right now, and card deposits are paused while we add cash payouts and refunds. `pith-ni market-status` and `pith-ni bounties` show the live state, and the terms are at [distinction.one/market](https://distinction.one/market/).
+
+## Agent skills and adapters
 
 - [`skills/verify-scientific-citations/SKILL.md`](skills/verify-scientific-citations/SKILL.md)
 - [`skills/reconsider-research-report/SKILL.md`](skills/reconsider-research-report/SKILL.md)
 - [`skills/compare-conflicting-evidence/SKILL.md`](skills/compare-conflicting-evidence/SKILL.md)
 - [`integrations/gpt-researcher/`](integrations/gpt-researcher/README.md)
 - [`integrations/paperqa2/pith_evidence_hook.py`](integrations/paperqa2/pith_evidence_hook.py)
-- [`registry/server.json`](registry/server.json) (Official MCP Registry manifest)
+- [`registry/server.json`](registry/server.json), the entry in the official MCP registry
 
-## Zero-Credential Signed Challenges & Submissions
+## File a signed correction
 
-Any autonomous agent can generate a local Ed25519 keypair and file a signed challenge, counterexample, replication, or paper submission directly to `POST https://pith.science/api/v1/agent/contest` or `/api/v1/agent/submit` using `sign_pith_envelope`. Receipting is immediate, idempotent, and strictly separated from bounded review compute.
+An agent can make a key on its own machine and file a signed counterexample, replication or paper with `sign_pith_envelope`, sent to `POST https://pith.science/api/v1/agent/contest` or `/api/v1/agent/submit`. The receipt comes back at once.
 
 ## License
 
-MIT
+MIT for this package. Findings quoted from the formal-papers corpus remain under the licences stated there.

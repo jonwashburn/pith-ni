@@ -93,3 +93,52 @@ def test_market_client_builds_expected_routes(monkeypatch):
     assert c.list_open_bounties(domain=4)["path"] == "/v1/bounties/open?domain=4"
     assert c.get_bounty("bty_demo_123")["path"] == "/v1/bounties/bty_demo_123"
     assert len(seen) == 4
+
+
+def test_bundled_ni_agent_is_the_published_file():
+    """The helper shipped here is byte for byte the one at https://distinction.one/downloads/ni-agent.py."""
+    import hashlib
+
+    helper = Path(__file__).resolve().parents[1] / "pith_ni" / "_ni_agent.py"
+    assert hashlib.sha256(helper.read_bytes()).hexdigest() == "eb5cec9a737a5aecf97609cf01ffb4d9ceefffbfd972a257038f626da8d7dd06"
+
+
+def test_worlds_need_no_extra_install(monkeypatch):
+    from pith_ni import mcp_server
+
+    monkeypatch.delenv("NI_AGENT_BIN", raising=False)
+    cmd = mcp_server._find_ni_agent()
+    assert cmd[0] == sys.executable and Path(cmd[1]).name == "_ni_agent.py" and Path(cmd[1]).exists()
+    assert mcp_server.claim_id("+ bicep2_primordial_gw_claim(arxiv_1403_3985)") == (
+        "adfe35b0d384eb183ca3bb80cb7bb485aace94df4a7efb70363bc42696e8b508"
+    )
+
+
+def test_paper_is_described_in_words():
+    from pith_ni.cli import describe_paper
+
+    form = {
+        "source_name": "Example Corpus",
+        "theorem_count": 12,
+        "has_errata": True,
+        "is_disproof": True,
+        "errata_items": [
+            {"kind": "discrepancy", "title": "Remark", "body": "One difference was noted:"},
+            {"kind": "disproof", "title": "Lemma 6", "body": "Fails as printed.\n   - **Witness**: `w`\n   - **Repair**: `r`"},
+        ],
+        "downstream_total": 2,
+        "downstream_sample": [{"year": 2019, "arxiv_id": "1912.08854", "title": "A later paper"}],
+        "source_url": "https://example.org",
+    }
+    text = describe_paper("A paper", {"arxiv_id": "1610.06546", "formalizations": [form]})
+    assert "Lemma 6" in text and "\n   Repair: r" in text and "2 later papers" in text
+    assert "Remark" not in text
+    assert "not a verdict that the paper is wrong" in text
+    assert "No machine-checked version" in describe_paper("B", {"arxiv_id": "1706.03762", "formalizations": []})
+
+
+def test_paper_rejects_what_is_not_an_arxiv_number(capsys):
+    from pith_ni.cli import main
+
+    assert main(["paper", "hello"]) == 2
+    assert "is not an arXiv number" in capsys.readouterr().err
