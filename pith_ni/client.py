@@ -125,7 +125,7 @@ class PithClient:
 
     def _request_json(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         url = f"{self.pith_origin}{path}"
-        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.2"}
+        headers = {"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.4.0"}
         data = None
         if body is not None:
             data = json.dumps(body).encode("utf-8")
@@ -258,7 +258,7 @@ class PithClient:
         """Fetch the live 35-root Pith + DeepMind Lean 4 formal graph directory manifest from distinction.one."""
         req = urllib.request.Request(
             index_url,
-            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.2"},
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.4.0"},
         )
         with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -302,11 +302,19 @@ class PithClient:
             out["pith_formal"] = self._request_json("GET", f"/api/v1/papers/{safe}/formal")
         return out
 
+    def paper_findings(self, arxiv_id: str) -> dict[str, Any]:
+        """What a machine check found in one arXiv paper: differences, repairs, and the later papers that build on it."""
+        clean_id = re.sub(r"v\d+$", "", re.sub(r"^arxiv:\s*", "", arxiv_id.strip(), flags=re.IGNORECASE))
+        detail = self._request_json("GET", f"/api/v1/papers/{urllib.parse.quote(clean_id, safe='')}/formal")
+        if not detail.get("http_status"):
+            detail["title"] = (self.check(clean_id).get("source") or {}).get("title")
+        return detail
+
     def _market_get(self, path: str, *, market_origin: str = DEFAULT_MARKET_ORIGIN) -> dict[str, Any]:
         url = f"{market_origin.rstrip('/')}{path}"
         req = urllib.request.Request(
             url,
-            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.3.2"},
+            headers={"Accept": "application/json", "User-Agent": "pith-ni-sdk/0.4.0"},
             method="GET",
         )
         try:
@@ -358,7 +366,7 @@ class PithClient:
             headers={
                 "Accept": "application/json",
                 "Content-Type": "application/json",
-                "User-Agent": "pith-ni-sdk/0.3.2",
+                "User-Agent": "pith-ni-sdk/0.4.0",
             },
             method="POST",
         )

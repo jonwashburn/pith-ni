@@ -12,45 +12,48 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 from .client import DEFAULT_MARKET_ORIGIN, DEFAULT_NI_ORIGIN, DEFAULT_PITH_ORIGIN, PithClient
 
 
-def _find_ni_agent() -> str | None:
+def _find_ni_agent() -> list[str]:
+    """Command that runs ni-agent: the one named in NI_AGENT_BIN, otherwise the copy shipped in this package."""
     env_bin = os.environ.get("NI_AGENT_BIN")
     if env_bin and os.path.exists(env_bin):
-        return env_bin
-    found = shutil.which("ni-agent")
-    if found:
-        return found
-    candidate = os.path.expanduser("~/bin/ni-agent")
-    return candidate if os.path.exists(candidate) else None
+        return [env_bin]
+    return [sys.executable, str(Path(__file__).with_name("_ni_agent.py"))]
+
+
+def claim_id(claim: str) -> str:
+    """The 64-hex address that ni gives a claim written in words, so answers can be read back."""
+    from ._ni_agent import compile_l1
+
+    return compile_l1(f"? {{ root: {'0' * 64} }} : {claim.strip()}")["query_claims"][0].hex()
 
 
 def run_ni_world(roots: list[str], claims: list[str], *, origin: str = DEFAULT_NI_ORIGIN) -> dict[str, Any]:
     """Run a reader-relative ni v4 world query over ordinary JSON inputs."""
-    ni_bin = _find_ni_agent()
-    if not ni_bin:
-        return {
-            "ok": False,
-            "error": "ni_agent_binary_not_found",
-            "install_hint": "Download ni-agent from https://distinction.one/downloads/ni-agent.py or set NI_AGENT_BIN.",
-        }
+    wanted = [c.strip() for c in claims if c.strip()]
     root_clause = ", ".join(f"root: {r.lstrip('$')}" for r in roots if r.strip())
-    claim_clause = ", ".join(c.strip() for c in claims if c.strip())
-    expr = f"? {{ {root_clause} }} : {claim_clause}"
+    expr = f"? {{ {root_clause} }} : {', '.join(wanted)}"
     res = subprocess.run(
-        [ni_bin, "world", "--origin", origin, expr],
+        [*_find_ni_agent(), "world", "--origin", origin, expr],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=60,
     )
     if res.returncode != 0:
         return {"ok": False, "error": "ni_world_failed", "stdout": res.stdout.strip()[:400], "stderr": res.stderr.strip()[:400]}
-    return json.loads(res.stdout)
+    out = json.loads(res.stdout)
+    words = {claim_id(c): c for c in wanted}
+    for row in out.get("rows") or []:
+        if isinstance(row, dict):
+            row["text"] = words.get(row.get("claim"))
+    return out
 
 
 def compare_ni_worlds(
@@ -73,6 +76,7 @@ def compare_ni_worlds(
         if ra.get("verdict") != rb.get("verdict"):
             diffs.append({
                 "claim_id": k,
+                "text": ra.get("text") or rb.get("text"),
                 "world_a": ra.get("verdict"),
                 "world_b": rb.get("verdict"),
                 "blockers_b": rb.get("blockers") or [],
@@ -91,18 +95,20 @@ def compare_ni_worlds(
 
 def main() -> None:
     try:
-        from mcp.server.fastmcp import FastMCP
         from mcp.types import ToolAnnotations
+
+        try:
+            from mcp.server.mcpserver import MCPServer  # mcp 2
+        except ImportError:
+            from mcp.server.fastmcp import FastMCP as MCPServer  # mcp 1
     except ImportError as exc:
         raise SystemExit("Install the optional mcp extra: pip install 'pith-ni[mcp]'") from exc
 
+    # The names used on the wire, which both major versions of the library accept.
     read_only = ToolAnnotations(
-        read_only_hint=True,
-        destructive_hint=False,
-        idempotent_hint=True,
-        open_world_hint=True,
+        **{"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True}
     )
-    mcp = FastMCP("pith-ni")
+    mcp = MCPServer("pith-ni")
     pith = PithClient(pith_origin=os.environ.get("PITH_ORIGIN", DEFAULT_PITH_ORIGIN))
     ni_origin = os.environ.get("NI_ORIGIN", DEFAULT_NI_ORIGIN)
 
